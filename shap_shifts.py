@@ -1,6 +1,6 @@
 """SHAP shifts between working days and holidays, and their relation with CPC (Fig. 4, S3, S4).
 
-Input: data/tables/shap_values.csv, one row per city and regime (weekday, weekend) with the mean
+SHAP_VALUES (data_tables.py) has one row per city and regime (weekday, weekend) with the mean
 signed SHAP value of each feature of the Deep Gravity model, on the origin (O_) and destination
 (D_) side, plus distance_km, and the CPC of the city used in the SHAP analysis (column cpc). The
 shift of a feature is |SHAP_holiday - SHAP_working day|.
@@ -12,6 +12,7 @@ import statsmodels.formula.api as smf
 from scipy.stats import spearmanr
 
 import common
+from data_tables import SHAP_VALUES
 
 FEATURES = {
     "population": "Population",
@@ -40,7 +41,7 @@ def region(city):
 
 def load_shifts():
     """One row per city and side: CPC, region and the SHAP shift of each feature."""
-    shap = pd.read_csv(common.TABLES / "shap_values.csv")
+    shap = common.table(SHAP_VALUES)
     wd = shap[shap["regime"] == "weekday"].set_index("city")
     hd = shap[shap["regime"] == "weekend"].set_index("city")
     cpc = wd["cpc"]

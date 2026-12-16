@@ -3,34 +3,42 @@
 Code that produces the figures of the paper and of its Supplementary Information from the
 working-day (WD) and holiday (HD) origin-destination networks of 56 metropolitan areas.
 
-The networks are built from geolocated Twitter data, which cannot be redistributed, so the data are
-not included. This README describes the files the scripts expect.
+The networks are built from geolocated Twitter data, which cannot be redistributed. The values
+drawn in the figures (city-level metrics, histograms, cell-level values of the maps, SHAP values)
+are included in the code, so every figure script runs without the original data.
 
 ## Figures
 
-| Figure | Script | Input |
+| Figure | Script | Values |
 |---|---|---|
-| Fig. 1 | `fig1.py` | OD networks (3 cities), boundaries, GSHHG coastline |
-| Fig. 2 | `fig2.py` | OD networks (3 cities), `city_metrics.csv` |
-| Fig. 3 | `fig3.py` | `city_metrics.csv` |
-| Fig. 4 | `fig4.py` | `shap_values.csv` |
-| Fig. S1 | `figS1.py` | `city_metrics.csv` |
-| Fig. S2 | `figS2.py` | `users_population.csv` |
-| Fig. S3, S4 | `figS3_S4.py` | `shap_values.csv` |
-| Fig. S5 | `figS5.py` | `shap_groups.csv`, `city_metrics.csv` |
-| SHAP figures of the single cities | `fig_shap_cities.py` | `shap_values.csv` |
+| Fig. 1 | `fig1.py` | `data_fig1.py` |
+| Fig. 2 | `fig2.py` | `data_tables.py` |
+| Fig. 3 | `fig3.py` | `data_tables.py` |
+| Fig. 4 | `fig4.py` | `data_tables.py` |
+| Fig. 5 | `fig5.py` | `data_fig5.py` |
+| Fig. S1 | `figS1.py` | `data_tables.py` |
+| Fig. S2 | `figS2.py` | `data_tables.py` |
+| Fig. S3, S4 | `figS3_S4.py` | `data_tables.py` |
+| Fig. S5 | `figS5.py` | `data/tables/shap_groups.csv` (not included) |
+| SHAP figures of the single cities | `fig_shap_cities.py` | `data_tables.py` |
 
-`city_metrics.py` computes `city_metrics.csv` (CPC at 1, 2 and 4 km and the standard deviation of
-the pair asymmetry) from the OD networks of all cities. The figures are written to `output/`.
-The scripts also print the numbers quoted in the text.
+The figures are written to `output/`. The scripts also print the numbers quoted in the text.
 
-The SHAP values come from the Deep Gravity models of each city and regime, which are not part of
-this code.
+```
+pip install -r requirements.txt
+python fig1.py
+python fig2.py
+...
+```
 
-## Data
+The basemaps of Fig. 1 and 5 are downloaded from CARTO (OpenStreetMap contributors, CARTO) and
+need an API key in the environment variable `CARTO_API_KEY`.
 
-The data folder is `data/` next to the scripts, or the folder given by the environment variable
-`MOBILITY_DATA`:
+## Where the values come from
+
+`make_figure_data.py` computes `data_tables.py` and `data_fig1.py` from the OD networks. It is the
+only script that needs the original data, which it reads from `data/` (or from the folder given by
+the environment variable `MOBILITY_DATA`):
 
 ```
 data/
@@ -42,25 +50,14 @@ data/
   osm/boundary_<key>.gpkg                     OpenStreetMap administrative boundary
   coast/GSHHS_h_L1.shp                        GSHHG coastline, full resolution
   tables/
-      city_metrics.csv                        written by city_metrics.py
       users_population.csv                    city_name, users_fua, pop_domain
       shap_values.csv                         city, regime, cpc, expected_value, distance_km,
                                               O_<feature>, D_<feature> (mean signed SHAP values)
-      shap_groups.csv                         city, regime, group, mean_abs_shap
 ```
 
 `<key>` is the file name of each city, listed in `common.py`. The 2 and 4 km networks aggregate the
 1 km cells into nested 2x2 and 4x4 blocks. A cell belongs to a city if its centre lies inside the
 FUA, and only trips between two such cells are used.
 
-## Running
-
-```
-pip install -r requirements.txt
-python city_metrics.py
-python fig1.py
-python fig2.py
-...
-```
-
-The basemap of Fig. 1 is downloaded from CARTO (OpenStreetMap contributors, CARTO).
+The SHAP values and the cell values of Fig. 5 come from the Deep Gravity models of each city and
+regime, which are not part of this code.

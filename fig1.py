@@ -1,13 +1,9 @@
 """Fig. 1: maps of the cell-level asymmetry d_i in Istanbul, New York and St. Petersburg.
 
 d_i = 100 (O_i^HD - O_i^WD) / sum_k |O_k^HD - O_k^WD|, where O_i is the share of trips leaving
-cell i: the percentage of the total change in outflows between the two regimes that occurs in i.
-
-Istanbul and New York are mapped on their FUA. St. Petersburg is mapped on its administrative
-boundary (OpenStreetMap), so its values are computed on a smaller domain than the other results.
-The maps are clipped to the coastline (GSHHG, full resolution) and drawn over a CARTO Positron
-basemap; cells without outgoing trips are not drawn. The CARTO tiles need an API key, read from
-the environment variable CARTO_API_KEY.
+cell i. The values, the drawn area and the map windows are in data_fig1.py (see
+make_figure_data.py). The CARTO Positron basemap needs an API key, read from the environment
+variable CARTO_API_KEY.
 """
 
 import os
@@ -24,15 +20,12 @@ from matplotlib.colors import LinearSegmentedColormap, Normalize
 from matplotlib.patches import ConnectionPatch, Rectangle
 from matplotlib_scalebar.scalebar import ScaleBar
 from pyproj import Transformer
-from shapely.geometry import LineString, box
+import shapely
+from shapely.geometry import LineString
 
 import common as C
+from data_fig1 import MAPS
 
-COAST = C.DATA / "coast" / "GSHHS_h_L1.shp"
-CENTRES = {"Istanbul": (28.97696, 41.00527), "New York": (-74.005973, 40.714353),
-           "St. Petersburg": (30.335099, 59.93428)}     # lon, lat of the zoom centre
-DOMAIN = {"St. Petersburg": C.DATA / "osm" / "boundary_saintpetersbourg.gpkg"}    # default: FUA
-ZOOM_KM = {"Istanbul": 15, "New York": 30, "St. Petersburg": 20}    # side of the zoom, on the ground
 LIMIT = 0.1                                   # colour scale, in %
 CMAP = LinearSegmentedColormap.from_list(
     "asymmetry", ["#264653", "#2a9d8f", "#F7F7F7", "#f4a261", "#e76f51"])
@@ -41,45 +34,17 @@ TILES = "https://a.basemaps.cartocdn.com/{style}/{{z}}/{{x}}/{{y}}.png?key=" + o
 FONT = 15
 
 
-def cell_values(f):
-    out = f.groupby(level="cell_origin").sum()
-    change = out["hd"] - out["wd"]
-    return 100 * change / change.abs().sum()
-
-
-def square(xmin, ymin, xmax, ymax, pad=0.05):
-    """Square window around the bounds, with a margin."""
-    side = (1 + 2 * pad) * max(xmax - xmin, ymax - ymin)
-    cx, cy = (xmin + xmax) / 2, (ymin + ymax) / 2
-    return cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2
-
-
 def prepare(city):
-    domain = DOMAIN.get(city, C.fua_file(city))
-    cells, f, _ = C.load_network(city, boundary=domain)
-    values = cell_values(f)
-    shown = gpd.read_file(domain).to_crs(3857).union_all().buffer(0)
-    full = square(*shown.bounds)
-
-    bounds_lonlat = gpd.GeoSeries([box(*full)], crs=3857).to_crs(4326).total_bounds
-    land = gpd.read_file(COAST, bbox=tuple(bounds_lonlat)).to_crs(3857).union_all()
-    area = shown.intersection(land).buffer(0)
-
-    cells = cells[cells["cell_id"].isin(values.index)]
-    grid = gpd.GeoDataFrame(
-        {"value": values.loc[cells["cell_id"]].to_numpy()},
-        geometry=[box(*b) for b in cells[["x_min", "y_min", "x_max", "y_max"]].to_numpy()],
-        crs=3857)
+    m = MAPS[city]
+    cells = C.table(m["cells"])
+    x, y = m["x0"] + 1000 * cells["i"], m["y0"] + 1000 * cells["j"]
+    grid = gpd.GeoDataFrame({"value": cells["d"]}, crs=3857,
+                            geometry=shapely.box(x, y, x + 1000, y + 1000))
+    area = shapely.from_wkt(m["area"])
     grid = gpd.clip(grid, area)
     polygons = getattr(area, "geoms", [area])
     outline = gpd.GeoSeries([LineString(p.exterior.coords) for p in polygons], crs=3857)
-
-    # Web Mercator stretches lengths by 1 / cos(latitude)
-    lon, lat = CENTRES[city]
-    x, y = Transformer.from_crs(4326, 3857, always_xy=True).transform(lon, lat)
-    half = 500 * ZOOM_KM[city] / np.cos(np.radians(lat))
-    zoom = (x - half, y - half, x + half, y + half)
-    return {"grid": grid, "outline": outline, "full": full, "zoom": zoom}
+    return {"grid": grid, "outline": outline, "full": m["full"], "zoom": m["zoom"]}
 
 
 def draw_map(ax, g, window, norm, labels=False):

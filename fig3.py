@@ -5,16 +5,16 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 from matplotlib.patches import Patch
 
 import common as C
+from data_tables import CITY_METRICS
 
 N_EXTREMES = 10
 
 
 def main():
-    cpc = pd.read_csv(C.TABLES / "city_metrics.csv", index_col="city")["cpc_1km"]
+    cpc = C.table(CITY_METRICS, index_col="city")["cpc_1km"]
     cpc = cpc.sort_values(ascending=False)
     top, bottom = cpc.head(N_EXTREMES).mean(), cpc.tail(N_EXTREMES).mean()
     print(f"median {cpc.median():.3f}, top {N_EXTREMES} {top:.3f}, bottom {N_EXTREMES} {bottom:.3f}")

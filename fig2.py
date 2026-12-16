@@ -1,18 +1,20 @@
-"""Fig. 2: shared and non-shared trips by OD-pair asymmetry (a-c) and CPC against sigma (d)."""
+"""Fig. 2: shared and non-shared trips by OD-pair asymmetry (a-c) and CPC against sigma (d).
+
+The histograms and the city values are in data_tables.py (see make_figure_data.py).
+"""
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 from matplotlib.gridspec import GridSpec
 from matplotlib.ticker import PercentFormatter
 from scipy.stats import pearsonr, spearmanr
 
 import common as C
+from data_tables import CITY_METRICS, PAIR_HISTOGRAMS
 
-N_BINS = 21
 Y_MAX_SHARED = 80
 Y_MAX_NOT_SHARED = 15     # expanded scale for the non-shared trips
 FONT = 22
@@ -20,24 +22,9 @@ FONT = 22
 plt.rcParams.update({"font.weight": "bold", "axes.labelweight": "bold", "mathtext.default": "bf"})
 
 
-def histograms(f, edges):
-    """Shares of all trips in each d_ij bin: common to both regimes, and not common.
-
-    A pair with weight w = (f_HD + f_WD) / 2 contributes min(f_WD, f_HD) = w (1 - |d|) to the
-    shared trips and w |d| to the others, so the two histograms sum to CPC and 1 - CPC.
-    """
-    d, w = C.pair_asymmetry(f)
-    shared = np.histogram(d, bins=edges, weights=w * (1 - d.abs()))[0]
-    other = np.histogram(d, bins=edges, weights=w * d.abs())[0]
-    return shared, other
-
-
-def plot_city(fig, top_spec, bottom_spec, city, letter, first):
-    centres = np.linspace(-1, 1, N_BINS)
-    width = centres[1] - centres[0]
-    edges = np.append(centres - width / 2, centres[-1] + width / 2)
-    _, f, _ = C.load_network(city)
-    shared, other = histograms(f, edges)
+def plot_city(fig, top_spec, bottom_spec, hist, city, letter, first):
+    centres, shared, other = hist["bin"], hist["shared"], hist["non_shared"]
+    width = centres.iloc[1] - centres.iloc[0]
     cpc = shared.sum()
 
     top = fig.add_subplot(top_spec)
@@ -106,14 +93,16 @@ def plot_sigma(ax, metrics):
 
 
 def main():
-    metrics = pd.read_csv(C.TABLES / "city_metrics.csv", index_col="city")
+    metrics = C.table(CITY_METRICS, index_col="city")
+    histograms = C.table(PAIR_HISTOGRAMS)
 
     fig = plt.figure(figsize=(15.5, 12.5))
     outer = GridSpec(2, 1, figure=fig, left=0.08, right=0.98, bottom=0.08, top=0.92,
                      height_ratios=[1.6, 1], hspace=0.55)
     grid = outer[0].subgridspec(2, 3, hspace=0, wspace=0.22)
     for i, city in enumerate(C.CASE_STUDIES):
-        bottom, cpc = plot_city(fig, grid[0, i], grid[1, i], city, "abc"[i], i == 0)
+        hist = histograms[histograms["city"] == city]
+        bottom, cpc = plot_city(fig, grid[0, i], grid[1, i], hist, city, "abc"[i], i == 0)
         assert np.isclose(cpc, metrics.loc[city, "cpc_1km"])
         if i == 1:
             bottom.set_xlabel(r"Asymmetry of the OD pair, $d_{ij}$", fontsize=FONT, labelpad=58)

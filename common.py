@@ -1,24 +1,16 @@
-"""Shared definitions: cities, regions, colours, data paths and the OD measures of the paper."""
+"""Cities, regions, colours and paths shared by the figure scripts."""
 
+import io
 import os
 from pathlib import Path
 
-import geopandas as gpd
-import numpy as np
 import pandas as pd
-import shapely
-from pyproj import Transformer
 
 DATA = Path(os.environ.get("MOBILITY_DATA", Path(__file__).parent / "data"))
-OD_DIR = DATA / "od"            # <key>/<key>_residents/<width>_cells/
-FUA_DIR = DATA / "fua"          # boundary_<key>.gpkg
-TABLES = DATA / "tables"        # city-level tables
+TABLES = DATA / "tables"
 OUT = Path(__file__).parent / "output"
 
-CELL_FILE = "cell_coordinates.csv"
-OD_FILES = {"wd": "od_matrix_working_day_residents.csv", "hd": "od_matrix_holiday_residents.csv"}
-
-# display name -> key used in the file names
+# display name -> key used in the file names of the data
 CITIES = {
     "Amsterdam": "amsterdam", "Atlanta": "atlanta", "Bandung": "bandung", "Bangkok": "bangkok",
     "Barcelona": "barcelone", "Berlin": "berlin", "Bogota": "bogota", "Boston": "boston",
@@ -70,55 +62,6 @@ def label(city):
     return LABELS.get(city, city)
 
 
-def network_dir(city, width=1000):
-    key = CITIES[city]
-    return OD_DIR / key / f"{key}_residents" / f"{width}_cells"
-
-
-def fua_file(city):
-    return FUA_DIR / f"boundary_{CITIES[city]}.gpkg"
-
-
-def load_cells(folder):
-    """Grid cells (EPSG:3857 bounds) with the lon/lat of their centre."""
-    cells = pd.read_csv(folder / CELL_FILE)
-    to_lonlat = Transformer.from_crs(3857, 4326, always_xy=True)
-    lon0, lat0 = to_lonlat.transform(cells["x_min"].to_numpy(), cells["y_min"].to_numpy())
-    lon1, lat1 = to_lonlat.transform(cells["x_max"].to_numpy(), cells["y_max"].to_numpy())
-    # centre of the cell in lon/lat, as in the analysis pipeline
-    cells["lon"] = (lon0 + lon1) / 2
-    cells["lat"] = (lat0 + lat1) / 2
-    return cells
-
-
-def load_network(city, width=1000, boundary=None):
-    """Cells inside the boundary and the OD shares f_ij of the two regimes.
-
-    A cell belongs to the domain if its centre lies in the boundary (default: the FUA). Only trips
-    between two cells of the domain are kept. Each regime is normalized to one; the pairs are the
-    union of those observed in either regime.
-    """
-    folder = network_dir(city, width)
-    cells = load_cells(folder)
-    polygon = gpd.read_file(boundary or fua_file(city)).to_crs(4326).union_all()
-    cells = cells[shapely.contains_xy(polygon, cells["lon"], cells["lat"])]
-    inside = set(cells["cell_id"])
-
-    flows = {}
-    for regime, name in OD_FILES.items():
-        od = pd.read_csv(folder / name)
-        od = od[od["cell_origin"].isin(inside) & od["cell_destination"].isin(inside)]
-        flows[regime] = od.groupby(["cell_origin", "cell_destination"])["count"].sum()
-    pairs = pd.concat(flows, axis=1).fillna(0)
-    trips = pairs.sum()
-    return cells, pairs / trips, trips
-
-
-def cpc(f):
-    return np.minimum(f["wd"], f["hd"]).sum()
-
-
-def pair_asymmetry(f):
-    """d_ij = (f_HD - f_WD) / (f_HD + f_WD) and the trip weight of each pair, (f_HD + f_WD) / 2."""
-    total = f["hd"] + f["wd"]
-    return (f["hd"] - f["wd"]) / total, total / 2
+def table(text, **kwargs):
+    """DataFrame from a CSV block of data_tables.py or data_fig1.py."""
+    return pd.read_csv(io.StringIO(text), **kwargs)

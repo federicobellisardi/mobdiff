@@ -1,7 +1,8 @@
 """Fig. S5: mean absolute SHAP value of the feature groups in Istanbul and New York.
 
 Input: data/tables/shap_groups.csv with columns city, regime (weekday, weekend), group and
-mean_abs_shap, the mean |SHAP| of the group over the flows of the city. The values are
+mean_abs_shap, the mean |SHAP| of the group over the flows of the city. This file is not part of
+the repository: it comes from the Deep Gravity models. The values are
 normalized to sum to one within each city and regime, and the groups are ordered by their
 working-day value. Also prints the NKTD between the working-day and holiday rankings.
 """
@@ -14,6 +15,7 @@ import numpy as np
 import pandas as pd
 
 import common as C
+from data_tables import CITY_METRICS
 
 CITIES = ["Istanbul", "New York"]
 COLORS = {"weekday": "#3a87c0", "weekend": "#e8873a"}
@@ -29,7 +31,7 @@ def nktd(a, b):
 def main():
     groups = pd.read_csv(C.TABLES / "shap_groups.csv")
     groups["share"] = groups["mean_abs_shap"] / groups.groupby(["city", "regime"])["mean_abs_shap"].transform("sum")
-    cpc = pd.read_csv(C.TABLES / "city_metrics.csv", index_col="city")["cpc_1km"]
+    cpc = C.table(CITY_METRICS, index_col="city")["cpc_1km"]
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
     for ax, letter, city in zip(axes, "ab", CITIES):

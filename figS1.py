@@ -8,11 +8,11 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 from matplotlib.colors import ListedColormap
 from scipy.stats import spearmanr
 
 import common as C
+from data_tables import CITY_METRICS
 
 WIDTHS = ["1km", "2km", "4km"]
 N_BOOT = 10_000
@@ -29,7 +29,7 @@ def bootstrap(x, y, rng):
 
 
 def main():
-    metrics = pd.read_csv(C.TABLES / "city_metrics.csv", index_col="city")
+    metrics = C.table(CITY_METRICS, index_col="city")
     cpc = metrics[[f"cpc_{w}" for w in WIDTHS]].to_numpy()
     print(f"{len(cpc)} cities, mean CPC by width:", cpc.mean(axis=0).round(2))
 

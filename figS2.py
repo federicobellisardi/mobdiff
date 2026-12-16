@@ -1,7 +1,7 @@
 """Fig. S2: detected resident users against the WorldPop 2020 population of the FUA domain.
 
-Input: data/tables/users_population.csv, one row per city with users_fua (residents with at least
-one geolocated tweet in a 1 km FUA cell) and pop_domain (WorldPop 2020 summed over the same cells).
+users_fua: residents with at least one geolocated tweet in a 1 km FUA cell; pop_domain: WorldPop
+2020 population summed over the same cells (USERS_POPULATION in data_tables.py).
 """
 
 import matplotlib
@@ -9,11 +9,11 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter
 from scipy import stats
 
 import common as C
+from data_tables import USERS_POPULATION
 
 MARKERS = {"Asia": "o", "Europe": "s", "Northern America": "^",
            "Latin America and the Caribbean": "D", "Oceania": "v"}
@@ -32,7 +32,7 @@ plt.rcParams.update({
 
 
 def main():
-    df = pd.read_csv(C.TABLES / "users_population.csv", index_col="city_name")
+    df = C.table(USERS_POPULATION, index_col="city")
     df["region"] = df.index.map(C.REGION)
     df["penetration"] = 1e3 * df["users_fua"] / df["pop_domain"]
     x, y = np.log10(df["pop_domain"]), np.log10(df["users_fua"])

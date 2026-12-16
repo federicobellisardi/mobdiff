@@ -1,7 +1,7 @@
 """SI figures of the single cities: largest mean SHAP contributions on working days and holidays.
 
-Input: data/tables/shap_values.csv (see shap_shifts.py), which also holds the expected value
-E[f(x)] of the model of each city and regime. Writes output/shap/shap_<city>.pdf.
+Uses SHAP_VALUES (data_tables.py, see shap_shifts.py), which also holds the expected value E[f(x)]
+of the model of each city and regime. Writes output/shap/shap_<city>.pdf.
 """
 
 import matplotlib
@@ -9,9 +9,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 
 import common as C
+from data_tables import SHAP_VALUES
 from shap_shifts import FEATURES
 
 N_FEATURES = 8
@@ -51,7 +51,7 @@ def plot_regime(ax, row, title, background):
 
 
 def main():
-    shap = pd.read_csv(C.TABLES / "shap_values.csv").set_index(["city", "regime"])
+    shap = C.table(SHAP_VALUES).set_index(["city", "regime"])
     out = C.OUT / "shap"
     out.mkdir(parents=True, exist_ok=True)
     handles = [plt.Rectangle((0, 0), 1, 1, color=POSITIVE), plt.Rectangle((0, 0), 1, 1, color=NEGATIVE),
